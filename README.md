@@ -2,6 +2,8 @@
 
 Live visuals you play like an instrument. Sound moves part of the picture, your hands move the rest.
 
+![The Ink, Halo and Tunnel scenes moving to a beat, with the control panel on the right](docs/afterglow.webp)
+
 Built with [Rune](https://github.com/anomalyco/rune), a GPU-rendered UI framework for Rust.
 
 ## Run it
@@ -74,3 +76,7 @@ cargo run -- --scene show --video show.mp4 --frames 600
 ```
 
 These never capture real sound.
+
+## License
+
+[MIT](LICENSE)
