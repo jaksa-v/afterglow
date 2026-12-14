@@ -1,0 +1,17 @@
+[dev]
+patch = ["src/view.rs", "src/ui/**/*.rs"]
+features = []
+bin = "afterglow"
+
+[bundle]
+name = "Afterglow"
+id = "dev.afterglow.app"
+category = "public.app-category.music"
+mic = true
+sign_identity = "-"
+formats = ["app"]
+min_macos = "14.6"
+
+[bundle.usage]
+NSAudioCaptureUsageDescription = "Afterglow listens to what this Mac plays to move the visuals. It never records or sends sound."
+NSMicrophoneUsageDescription = "Afterglow listens to the music to move the visuals. It never records or sends sound."
