@@ -1,12 +1,16 @@
 //! The app's state, and the loop that turns sound into movement once per frame.
 
+use std::collections::BTreeMap;
+
 use rune::prefs::Prefs;
 use rune::{AudioInputDevice, Key, KeyEvent, Live, Tx, list_audio_input_devices};
 use rune_kit::SelectState;
 use serde::{Deserialize, Serialize};
 
 use crate::audio::analyzer::{Analyzer, SIGNALS};
+use crate::audio::bands::BandAnalyzer;
 use crate::audio::{Input, Problem, SAMPLE_RATE, Source};
+use crate::history::History;
 use crate::routing::{Patch, Route, Router};
 use crate::scenes::{self, CONTROLS, PHASE_LOOP, SCENES};
 
@@ -39,21 +43,43 @@ impl Default for Stage {
     }
 }
 
-/// What is kept between launches.
-#[derive(Serialize, Deserialize)]
+/// What is kept between launches. Scenes go by name, so patches stay with their scenes when the
+/// list changes.
+#[derive(Default, Serialize, Deserialize)]
 struct Setup {
-    scene: usize,
-    patches: [Patch; SCENES],
+    scene: String,
+    patches: BTreeMap<String, Patch>,
     source: Source,
 }
 
-impl Default for Setup {
-    fn default() -> Self {
+/// Setups were saved this way when there were three scenes, kept by position.
+#[derive(Deserialize)]
+struct NumberedSetup {
+    scene: usize,
+    patches: [Patch; 3],
+    source: Source,
+}
+
+impl From<NumberedSetup> for Setup {
+    fn from(old: NumberedSetup) -> Self {
+        const NAMES: [&str; 3] = ["Ink", "Halo", "Tunnel"];
         Self {
-            scene: 0,
-            patches: std::array::from_fn(|i| scenes::ALL[i].patch),
-            source: Source::default(),
+            scene: NAMES.get(old.scene).copied().unwrap_or_default().into(),
+            patches: NAMES
+                .map(String::from)
+                .into_iter()
+                .zip(old.patches)
+                .collect(),
+            source: old.source,
         }
+    }
+}
+
+impl Setup {
+    fn load(prefs: &Prefs) -> Option<Self> {
+        prefs
+            .get::<Self>(SETUP)
+            .or_else(|| prefs.get::<NumberedSetup>(SETUP).map(Self::from))
     }
 }
 
@@ -68,8 +94,10 @@ pub struct State {
     pub devices: Vec<AudioInputDevice>,
     pub source_menu: SelectState,
     pub stage: Stage,
+    pub history: History,
     input: Input,
     analyzer: Analyzer,
+    bands: BandAnalyzer,
     router: Router,
     phase: f32,
     last_frame: Option<f64>,
@@ -79,13 +107,23 @@ pub struct State {
 
 impl State {
     pub fn new(prefs: Prefs) -> Self {
-        let saved = prefs.get::<Setup>(SETUP);
+        let saved = Setup::load(&prefs);
         // Only a first launch needs to show what there is to play with.
         let controls_shown = saved.is_none();
         let setup = saved.unwrap_or_default();
         Self {
-            scene: setup.scene.min(SCENES - 1),
-            patches: setup.patches,
+            scene: scenes::ALL
+                .iter()
+                .position(|scene| scene.name == setup.scene)
+                .unwrap_or(0),
+            patches: std::array::from_fn(|i| {
+                let scene = &scenes::ALL[i];
+                setup
+                    .patches
+                    .get(scene.name)
+                    .copied()
+                    .unwrap_or(scene.patch)
+            }),
             controls_shown,
             problem: None,
             since_sound: None,
@@ -93,8 +131,10 @@ impl State {
             devices: Vec::new(),
             source_menu: SelectState::default(),
             stage: Stage::default(),
+            history: History::default(),
             input: Input::new(setup.source),
             analyzer: Analyzer::new(SAMPLE_RATE),
+            bands: BandAnalyzer::new(SAMPLE_RATE),
             router: Router::default(),
             phase: 0.0,
             last_frame: None,
@@ -130,6 +170,7 @@ impl State {
         if source != *self.input.source() {
             self.input = Input::new(source);
             self.analyzer = Analyzer::new(SAMPLE_RATE);
+            self.bands = BandAnalyzer::new(SAMPLE_RATE);
             self.save_soon();
         }
     }
@@ -145,8 +186,12 @@ impl State {
     pub fn save(&mut self) {
         self.save_in = None;
         let setup = Setup {
-            scene: self.scene,
-            patches: self.patches,
+            scene: scenes::ALL[self.scene].name.into(),
+            patches: scenes::ALL
+                .iter()
+                .map(|scene| scene.name.into())
+                .zip(self.patches)
+                .collect(),
             source: self.input.source().clone(),
         };
         if let Err(error) = self.prefs.set(SETUP, &setup) {
@@ -159,6 +204,7 @@ impl State {
         // The signals only move on with new samples, so without any they say nothing.
         let listening = !samples.is_empty();
         self.analyzer.push(samples);
+        self.bands.push(samples);
         let signals = self.analyzer.signals();
         if listening && signals.iter().any(|&level| level > HEARD) {
             self.since_sound = Some(0.0);
@@ -167,6 +213,10 @@ impl State {
         }
         let values = self.router.step(&self.patches[self.scene], &signals, dt);
         self.phase = (self.phase + scenes::ALL[self.scene].speed(values[0]) * dt) % PHASE_LOOP;
+
+        if scenes::ALL[self.scene].remembers {
+            self.history.step(self.phase, self.bands.bands());
+        }
 
         for (live, level) in self.stage.signals.iter().zip(signals) {
             live.set(level);

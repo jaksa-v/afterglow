@@ -1,6 +1,7 @@
 //! Where sound comes from: this Mac, a microphone or audio interface, or the built-in demo beat.
 
 pub mod analyzer;
+pub mod bands;
 mod demo;
 mod system;
 

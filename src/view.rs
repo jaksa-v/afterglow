@@ -36,7 +36,9 @@ fn stage(s: &State) -> El {
     let shader = ElementShader::new(scenes::shader(s.scene))
         .with_clock()
         .live_f32(&s.stage.phase)
-        .live_vec4(&s.stage.controls);
+        .live_vec4(&s.stage.controls)
+        .live_f32(&s.history.past)
+        .texture(s.history.pixels());
     el().key("stage")
         .role("img")
         .label(scenes::ALL[s.scene].name)
@@ -170,23 +172,25 @@ fn explain(problem: &Problem) -> String {
 }
 
 fn scene_picker(s: &State) -> El {
-    let each = (WIDTH - GAP * (scenes::SCENES - 1) as f32) / scenes::SCENES as f32;
-    (0..scenes::SCENES).fold(
-        row().role("radiogroup").label("Scene").gap(GAP),
-        |picker, i| {
-            let name = scenes::ALL[i].name;
-            picker.child(
-                button(
-                    format!("scene-{i}"),
-                    name,
-                    Some((i + 1).to_string()),
-                    s.scene == i,
-                )
-                .role("radio")
-                .checked(s.scene == i)
-                .w(each)
-                .on_press(move |s: &mut State| s.choose_scene(i)),
-            )
+    const PER_ROW: usize = 3;
+    let each = (WIDTH - GAP * (PER_ROW - 1) as f32) / PER_ROW as f32;
+    let scene = |i: usize| {
+        button(
+            format!("scene-{i}"),
+            scenes::ALL[i].name,
+            Some((i + 1).to_string()),
+            s.scene == i,
+        )
+        .role("radio")
+        .checked(s.scene == i)
+        .w(each)
+        .on_press(move |s: &mut State| s.choose_scene(i))
+    };
+    (0..scenes::SCENES).step_by(PER_ROW).fold(
+        col().role("radiogroup").label("Scene").gap(GAP),
+        |picker, first| {
+            let last = (first + PER_ROW).min(scenes::SCENES);
+            picker.child((first..last).map(scene).fold(row().gap(GAP), El::child))
         },
     )
 }
