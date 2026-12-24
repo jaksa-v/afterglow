@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::ambient::Loudness;
 use realfft::{RealFftPlanner, RealToComplex, num_complex::Complex};
 
 pub const SIGNALS: usize = 4;
@@ -15,6 +16,10 @@ const WINDOW: usize = 1024;
 const HOP: usize = 256;
 
 const BANDS_HZ: [(f32, f32); 3] = [(35.0, 170.0), (250.0, 2_000.0), (4_000.0, 12_000.0)];
+
+/// How much each band counts towards the loudness. Highs measure low but sound loud, and they
+/// are often what a chorus adds.
+const LOUDNESS: [f32; 3] = [0.5, 1.0, 3.0];
 
 /// Amplitudes under the gate are room noise.
 const GATE: f32 = 0.001;
@@ -41,6 +46,7 @@ pub struct Analyzer {
     peaks: [f32; 3],
     beat: BeatDetector,
     signals: Signals,
+    loudness: Loudness,
 }
 
 impl Analyzer {
@@ -62,6 +68,7 @@ impl Analyzer {
             peaks: [QUIETEST_PEAK; 3],
             beat: BeatDetector::default(),
             signals: [0.0; SIGNALS],
+            loudness: Loudness::default(),
         }
     }
 
@@ -81,6 +88,11 @@ impl Analyzer {
         self.signals
     }
 
+    /// How intense the song is right now, `0.0..=1.0`, and 0 in silence.
+    pub fn energy(&self) -> f32 {
+        self.loudness.energy()
+    }
+
     fn analyze(&mut self) {
         for (i, out) in self.windowed.iter_mut().enumerate() {
             *out = self.recent[(self.write + i) % WINDOW] * self.taper[i];
@@ -91,8 +103,10 @@ impl Analyzer {
 
         let dt = HOP as f32 / self.sample_rate;
         let mut bass = 0.0;
+        let mut loudness = 0.0;
         for (band, &range) in BANDS_HZ.iter().enumerate() {
             let amplitude = (self.amplitude(range) - GATE).max(0.0);
+            loudness += LOUDNESS[band] * amplitude;
             self.peaks[band] = (self.peaks[band] * 0.5_f32.powf(dt / PEAK_HALF_LIFE))
                 .max(amplitude)
                 .max(QUIETEST_PEAK);
@@ -104,6 +118,7 @@ impl Analyzer {
             }
         }
         self.signals[3] = self.beat.step(bass, self.peaks[0], dt);
+        self.loudness.step(loudness, dt);
     }
 
     /// The level of a frequency range, where a full-scale sine is about 1.

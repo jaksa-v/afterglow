@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod ambient;
 mod app;
 mod audio;
 mod controls;
@@ -9,7 +10,7 @@ mod scenes;
 mod tests;
 mod view;
 
-use app::State;
+use app::{Look, State};
 use audio::Source;
 use rune::prefs::Prefs;
 use rune::{App, AppSpec};
@@ -22,7 +23,8 @@ fn init() -> State {
     })
 }
 
-fn demo(s: &mut State, scene: usize) {
+fn demo(s: &mut State, scene: usize, look: Look) {
+    s.choose_look(look);
     s.choose_source(Source::DemoBeat);
     s.choose_scene(scene);
 }
@@ -35,13 +37,14 @@ fn main() {
         on_key: Some(app::on_key),
         // Named states for `--snap`, `--video` and the other headless flags.
         scenes: &[
-            ("ink", |s| demo(s, 0)),
-            ("halo", |s| demo(s, 1)),
-            ("tunnel", |s| demo(s, 2)),
+            ("ink", |s| demo(s, 0, Look::Live)),
+            ("halo", |s| demo(s, 1, Look::Live)),
+            ("tunnel", |s| demo(s, 2, Look::Live)),
             ("show", |s| {
-                demo(s, 1);
+                demo(s, 1, Look::Live);
                 s.controls_shown = false;
             }),
+            ("ambient", |s| demo(s, 0, Look::Ambient)),
         ],
         ..AppSpec::new("Afterglow", (1280.0, 780.0), init, view::view)
     })

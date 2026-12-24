@@ -5,7 +5,7 @@ use rune::tok::{TextStyle, type_};
 use rune::{Color, Cursor, Cx, El, ElementShader, Transition, col, el, row, spacer, text};
 use rune_kit::{Kit, Select, SelectAppearance, SelectOption};
 
-use crate::app::State;
+use crate::app::{Look, State};
 use crate::audio::analyzer::SIGNAL_NAMES;
 use crate::audio::{Problem, Source};
 use crate::controls::{INK, MUTED, PANEL, SIGNAL_COLORS, WELL, amount, button, fader, rgb};
@@ -61,6 +61,7 @@ fn panel(s: &State, layer: &mut Vec<El>) -> El {
         .transition(Transition::opacity())
         .child(source(s, layer))
         .child(scene_picker(s))
+        .child(look_picker(s))
         .child(meters(s));
     for control in 0..CONTROLS {
         panel = panel.child(route(s, control));
@@ -168,6 +169,26 @@ fn scene_picker(s: &State) -> El {
             )
         },
     )
+}
+
+fn look_picker(s: &State) -> El {
+    [("Ambient", Look::Ambient), ("Live", Look::Live)]
+        .into_iter()
+        .fold(
+            row().role("radiogroup").label("Look").gap(GAP),
+            |picker, (name, look)| {
+                let selected = s.look == look;
+                // The key switches, so it is shown on the look it would switch to.
+                let shortcut = (!selected).then(|| "A".to_string());
+                picker.child(
+                    button(format!("look-{name}"), name, shortcut, selected)
+                        .role("radio")
+                        .checked(selected)
+                        .w((WIDTH - GAP) / 2.0)
+                        .on_press(move |s: &mut State| s.choose_look(look)),
+                )
+            },
+        )
 }
 
 /// The meters head the columns: what is under a meter is driven by it.
