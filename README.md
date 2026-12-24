@@ -2,7 +2,7 @@
 
 Live visuals you play like an instrument. Sound moves part of the picture, your hands move the rest.
 
-![The Ink, Halo and Tunnel scenes moving to a beat, with the control panel on the right](docs/afterglow.webp)
+![The Strings, Halo, Tunnel, Ridge, Seeds and Rain scenes moving to a beat, with the control panel on the right](docs/afterglow.webp)
 
 Built with [Rune](https://github.com/anomalyco/rune), a GPU-rendered UI framework for Rust.
 
@@ -40,7 +40,7 @@ scene has four controls, and the cells under a control line up with the meters.
 
 | Key | |
 |---|---|
-| `1` `2` `3` | Change scene |
+| `1` to `6` | Change scene |
 | `H` | Hide or show the controls and the pointer (`Esc` also brings them back) |
 | `F` | Full screen |
 
@@ -75,7 +75,7 @@ Give `turn` and `steps` whole numbers only, or the picture jumps when the phase 
 
 ```sh
 cargo test
-cargo run -- --scene halo --snap halo.png --at 4     # ink, halo, tunnel, show
+cargo run -- --scene halo --snap halo.png --at 4     # strings, halo, tunnel, ridge, seeds, rain, show
 cargo run -- --scene show --video show.mp4 --frames 600
 ```
 

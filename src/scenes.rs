@@ -7,7 +7,7 @@ use rune::ShaderSpec;
 use crate::routing::{Patch, Route};
 
 pub const CONTROLS: usize = 4;
-pub const SCENES: usize = 3;
+pub const SCENES: usize = 6;
 
 /// Phase wraps after this many turns of a circle. Shaders only use it in whole turns, so the
 /// wrap is invisible and the number never grows large enough to lose precision.
@@ -33,16 +33,16 @@ impl Scene {
 
 pub static ALL: [Scene; SCENES] = [
     Scene {
-        name: "Ink",
-        controls: ["Flow", "Fold", "Ember", "Glow"],
+        name: "Strings",
+        controls: ["Flow", "Sway", "Twist", "Glow"],
         patch: [
-            Route::new(0.3, [0.0, 0.35, 0.0, 0.0], 0.8),
-            Route::new(0.35, [0.3, 0.0, 0.0, 0.0], 0.6),
-            Route::new(0.3, [0.0, 0.35, 0.0, 0.25], 0.5),
+            Route::new(0.3, [0.0, 0.3, 0.0, 0.0], 0.75),
+            Route::new(0.3, [0.4, 0.0, 0.0, 0.0], 0.5),
+            Route::new(0.3, [0.0, 0.45, 0.15, 0.0], 0.7),
             Route::new(0.2, [0.0, 0.0, 0.15, 0.6], 0.35),
         ],
         speed: (0.15, 5.0),
-        source: include_str!("scenes/ink.wgsl"),
+        source: include_str!("scenes/strings.wgsl"),
     },
     Scene {
         name: "Halo",
@@ -67,6 +67,42 @@ pub static ALL: [Scene; SCENES] = [
         ],
         speed: (0.0, 5.0),
         source: include_str!("scenes/tunnel.wgsl"),
+    },
+    Scene {
+        name: "Ridge",
+        controls: ["Drift", "Height", "Peaks", "Glow"],
+        patch: [
+            Route::new(0.35, [0.0, 0.25, 0.0, 0.0], 0.8),
+            Route::new(0.3, [0.45, 0.0, 0.0, 0.0], 0.45),
+            Route::new(0.2, [0.0, 0.5, 0.2, 0.0], 0.6),
+            Route::new(0.2, [0.0, 0.0, 0.0, 0.55], 0.4),
+        ],
+        speed: (0.1, 6.0),
+        source: include_str!("scenes/ridge.wgsl"),
+    },
+    Scene {
+        name: "Seeds",
+        controls: ["Grow", "Size", "Ripple", "Glow"],
+        patch: [
+            Route::new(0.35, [0.0, 0.3, 0.0, 0.0], 0.75),
+            Route::new(0.35, [0.4, 0.0, 0.0, 0.0], 0.4),
+            Route::new(0.3, [0.0, 0.5, 0.0, 0.0], 0.6),
+            Route::new(0.2, [0.0, 0.0, 0.2, 0.5], 0.4),
+        ],
+        speed: (0.1, 5.0),
+        source: include_str!("scenes/seeds.wgsl"),
+    },
+    Scene {
+        name: "Rain",
+        controls: ["Fall", "Length", "Drops", "Glow"],
+        patch: [
+            Route::new(0.4, [0.25, 0.0, 0.0, 0.0], 0.7),
+            Route::new(0.3, [0.0, 0.45, 0.0, 0.0], 0.6),
+            Route::new(0.35, [0.0, 0.2, 0.4, 0.0], 0.6),
+            Route::new(0.2, [0.15, 0.0, 0.0, 0.45], 0.4),
+        ],
+        speed: (0.2, 6.0),
+        source: include_str!("scenes/rain.wgsl"),
     },
 ];
 

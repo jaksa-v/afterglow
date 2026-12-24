@@ -35,9 +35,12 @@ fn main() {
         on_key: Some(app::on_key),
         // Named states for `--snap`, `--video` and the other headless flags.
         scenes: &[
-            ("ink", |s| demo(s, 0)),
+            ("strings", |s| demo(s, 0)),
             ("halo", |s| demo(s, 1)),
             ("tunnel", |s| demo(s, 2)),
+            ("ridge", |s| demo(s, 3)),
+            ("seeds", |s| demo(s, 4)),
+            ("rain", |s| demo(s, 5)),
             ("show", |s| {
                 demo(s, 1);
                 s.controls_shown = false;

@@ -1,5 +1,7 @@
 //! The app's state, and the loop that turns sound into movement once per frame.
 
+use std::collections::BTreeMap;
+
 use rune::prefs::Prefs;
 use rune::{AudioInputDevice, Key, KeyEvent, Live, Tx, list_audio_input_devices};
 use rune_kit::SelectState;
@@ -39,21 +41,43 @@ impl Default for Stage {
     }
 }
 
-/// What is kept between launches.
-#[derive(Serialize, Deserialize)]
+/// What is kept between launches. Scenes go by name, so patches stay with their scenes when the
+/// list changes.
+#[derive(Default, Serialize, Deserialize)]
 struct Setup {
-    scene: usize,
-    patches: [Patch; SCENES],
+    scene: String,
+    patches: BTreeMap<String, Patch>,
     source: Source,
 }
 
-impl Default for Setup {
-    fn default() -> Self {
+/// Setups were saved this way when there were three scenes, kept by position.
+#[derive(Deserialize)]
+struct NumberedSetup {
+    scene: usize,
+    patches: [Patch; 3],
+    source: Source,
+}
+
+impl From<NumberedSetup> for Setup {
+    fn from(old: NumberedSetup) -> Self {
+        const NAMES: [&str; 3] = ["Ink", "Halo", "Tunnel"];
         Self {
-            scene: 0,
-            patches: std::array::from_fn(|i| scenes::ALL[i].patch),
-            source: Source::default(),
+            scene: NAMES.get(old.scene).copied().unwrap_or_default().into(),
+            patches: NAMES
+                .map(String::from)
+                .into_iter()
+                .zip(old.patches)
+                .collect(),
+            source: old.source,
         }
+    }
+}
+
+impl Setup {
+    fn load(prefs: &Prefs) -> Option<Self> {
+        prefs
+            .get::<Self>(SETUP)
+            .or_else(|| prefs.get::<NumberedSetup>(SETUP).map(Self::from))
     }
 }
 
@@ -79,13 +103,23 @@ pub struct State {
 
 impl State {
     pub fn new(prefs: Prefs) -> Self {
-        let saved = prefs.get::<Setup>(SETUP);
+        let saved = Setup::load(&prefs);
         // Only a first launch needs to show what there is to play with.
         let controls_shown = saved.is_none();
         let setup = saved.unwrap_or_default();
         Self {
-            scene: setup.scene.min(SCENES - 1),
-            patches: setup.patches,
+            scene: scenes::ALL
+                .iter()
+                .position(|scene| scene.name == setup.scene)
+                .unwrap_or(0),
+            patches: std::array::from_fn(|i| {
+                let scene = &scenes::ALL[i];
+                setup
+                    .patches
+                    .get(scene.name)
+                    .copied()
+                    .unwrap_or(scene.patch)
+            }),
             controls_shown,
             problem: None,
             since_sound: None,
@@ -145,8 +179,12 @@ impl State {
     pub fn save(&mut self) {
         self.save_in = None;
         let setup = Setup {
-            scene: self.scene,
-            patches: self.patches,
+            scene: scenes::ALL[self.scene].name.into(),
+            patches: scenes::ALL
+                .iter()
+                .map(|scene| scene.name.into())
+                .zip(self.patches)
+                .collect(),
             source: self.input.source().clone(),
         };
         if let Err(error) = self.prefs.set(SETUP, &setup) {

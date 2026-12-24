@@ -241,21 +241,28 @@ fn a_new_setup_listens_to_the_mac() {
 }
 
 #[test]
-fn an_older_setup_moves_to_the_macs_sound_and_keeps_its_patches() {
+fn a_setup_from_before_the_new_scenes_keeps_its_patches() {
     let path = std::env::temp_dir().join(format!("afterglow-old-{}.json", std::process::id()));
-    let mut rt = open_with(Prefs::at(&path));
-    type_key(&mut rt, "2");
-    drag(&mut rt, "amount-0-1", 18.0);
-    rt.state.save();
-    let saved = std::fs::read_to_string(&path).unwrap();
-    assert!(saved.contains("SystemAudio"), "{saved}");
-    std::fs::write(&path, saved.replace("SystemAudio", "DefaultInput")).unwrap();
+    let mut old = scenes::ALL.each_ref().map(|scene| scene.patch);
+    old[0][0].base = 0.9;
+    old[1][0].base = 0.8;
+    old[2][0].base = 0.7;
+    // `DefaultInput` is what the oldest setups called the source.
+    let setup = serde_json::json!({
+        "scene": 2, "patches": &old[..3], "source": "DefaultInput",
+    });
+    let mut prefs = Prefs::at(&path);
+    prefs.set("setup", &setup).unwrap();
+    drop(prefs);
 
     let restarted = State::new(Prefs::at(&path));
     std::fs::remove_file(&path).ok();
     assert_eq!(*restarted.source(), Source::SystemAudio);
-    assert_eq!(restarted.scene, 1);
-    assert_eq!(restarted.patches, rt.state.patches);
+    assert!(!restarted.controls_shown);
+    assert_eq!(restarted.scene, 2);
+    assert_eq!(restarted.patches[1..3], old[1..3]);
+    // The first scene is a different one now, so the patch made for the old one is not for it.
+    assert_eq!(restarted.patches[0], scenes::ALL[0].patch);
 }
 
 #[test]
