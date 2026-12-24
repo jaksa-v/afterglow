@@ -3,7 +3,7 @@
 use rune::prefs::Prefs;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
-use crate::app::{self, Look, State};
+use crate::app::{self, State};
 use crate::audio::Source;
 use crate::scenes::{self, SCENES};
 use crate::view::view;
@@ -151,7 +151,6 @@ fn reset_restores_only_the_current_scene() {
 #[test]
 fn the_beat_reaches_the_stage() {
     let mut rt = open();
-    type_key(&mut rt, "a");
     play_demo(&mut rt, 2.0);
     let (mut lowest, mut highest) = (1.0_f32, 0.0_f32);
     for _ in 0..60 {
@@ -163,35 +162,6 @@ fn the_beat_reaches_the_stage() {
         highest - lowest > 0.3,
         "glow stayed within {lowest}..{highest}"
     );
-}
-
-#[test]
-fn the_ambient_look_moves_with_the_beat_but_never_flashes() {
-    let mut rt = open();
-    assert_eq!(rt.state.look, Look::Ambient);
-    play_demo(&mut rt, 6.0);
-    let mut before = rt.state.stage.controls.get()[3];
-    let (mut lowest, mut highest) = (before, before);
-    for _ in 0..120 {
-        rt.frame(FRAME);
-        let glow = rt.state.stage.controls.get()[3];
-        assert!((glow - before).abs() < 0.02, "{before} to {glow}");
-        (lowest, highest) = (lowest.min(glow), highest.max(glow));
-        before = glow;
-    }
-    assert!(
-        (0.01..0.2).contains(&(highest - lowest)),
-        "glow stayed within {lowest}..{highest}"
-    );
-}
-
-#[test]
-fn the_ambient_picture_stands_still_in_silence() {
-    let mut rt = open();
-    run(&mut rt, 1.0);
-    let phase = rt.state.stage.phase.get();
-    run(&mut rt, 1.0);
-    assert_eq!(rt.state.stage.phase.get(), phase);
 }
 
 #[test]
@@ -209,7 +179,6 @@ fn the_setup_survives_a_restart() {
     let path = std::env::temp_dir().join(format!("afterglow-test-{}.json", std::process::id()));
     let mut rt = open_with(Prefs::at(&path));
     rt.update(|s, _| s.choose_source(Source::DemoBeat));
-    click(&mut rt, "look-Live");
     type_key(&mut rt, "3");
     drag(&mut rt, "amount-0-1", 18.0);
     run(&mut rt, 1.0);
@@ -219,7 +188,6 @@ fn the_setup_survives_a_restart() {
     assert_eq!(restarted.scene, 2);
     assert_eq!(restarted.patches, rt.state.patches);
     assert_eq!(*restarted.source(), Source::DemoBeat);
-    assert_eq!(restarted.look, Look::Live);
 }
 
 #[test]
@@ -236,14 +204,7 @@ fn an_older_setup_moves_to_the_macs_sound_and_keeps_its_patches() {
     rt.state.save();
     let saved = std::fs::read_to_string(&path).unwrap();
     assert!(saved.contains("SystemAudio"), "{saved}");
-    let mut old: serde_json::Value =
-        serde_json::from_str(&saved.replace("SystemAudio", "DefaultInput")).unwrap();
-    old["setup"]
-        .as_object_mut()
-        .unwrap()
-        .remove("look")
-        .unwrap();
-    std::fs::write(&path, old.to_string()).unwrap();
+    std::fs::write(&path, saved.replace("SystemAudio", "DefaultInput")).unwrap();
 
     let restarted = State::new(Prefs::at(&path));
     std::fs::remove_file(&path).ok();

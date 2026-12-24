@@ -5,7 +5,6 @@ use rune::{AudioInputDevice, Key, KeyEvent, Live, Tx, list_audio_input_devices};
 use rune_kit::SelectState;
 use serde::{Deserialize, Serialize};
 
-use crate::ambient::Ambient;
 use crate::audio::analyzer::{Analyzer, SIGNALS};
 use crate::audio::{Input, Problem, SAMPLE_RATE, Source};
 use crate::routing::{Patch, Route, Router};
@@ -16,7 +15,6 @@ const SETUP: &str = "setup";
 const SAVE_AFTER: f32 = 0.5;
 /// After a stall or a hidden window, carry on from here instead of racing to catch up.
 const LONGEST_STEP: f64 = 0.1;
-const SILENT_WITHOUT_SAMPLES: f32 = 1.0;
 
 /// Values that change every frame. The view binds to them once and is not rebuilt.
 pub struct Stage {
@@ -37,25 +35,12 @@ impl Default for Stage {
     }
 }
 
-/// How the sound moves the picture.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Look {
-    /// Slow swells that follow the song, for a screen beside your work.
-    #[default]
-    Ambient,
-    /// Every hit lands, for playing to an audience.
-    Live,
-}
-
 /// What is kept between launches.
 #[derive(Serialize, Deserialize)]
 struct Setup {
     scene: usize,
     patches: [Patch; SCENES],
     source: Source,
-    /// Missing from setups saved before there was a choice.
-    #[serde(default)]
-    look: Look,
 }
 
 impl Default for Setup {
@@ -64,7 +49,6 @@ impl Default for Setup {
             scene: 0,
             patches: std::array::from_fn(|i| scenes::ALL[i].patch),
             source: Source::default(),
-            look: Look::default(),
         }
     }
 }
@@ -72,7 +56,6 @@ impl Default for Setup {
 pub struct State {
     pub scene: usize,
     pub patches: [Patch; SCENES],
-    pub look: Look,
     pub controls_shown: bool,
     pub problem: Option<Problem>,
     pub devices: Vec<AudioInputDevice>,
@@ -80,8 +63,6 @@ pub struct State {
     pub stage: Stage,
     input: Input,
     analyzer: Analyzer,
-    unheard_for: f32,
-    ambient: Ambient,
     router: Router,
     phase: f32,
     last_frame: Option<f64>,
@@ -95,7 +76,6 @@ impl State {
         Self {
             scene: setup.scene.min(SCENES - 1),
             patches: setup.patches,
-            look: setup.look,
             controls_shown: true,
             problem: None,
             devices: Vec::new(),
@@ -103,8 +83,6 @@ impl State {
             stage: Stage::default(),
             input: Input::new(setup.source),
             analyzer: Analyzer::new(SAMPLE_RATE),
-            unheard_for: 0.0,
-            ambient: Ambient::default(),
             router: Router::default(),
             phase: 0.0,
             last_frame: None,
@@ -128,11 +106,6 @@ impl State {
 
     pub fn choose_scene(&mut self, scene: usize) {
         self.scene = scene;
-        self.save_soon();
-    }
-
-    pub fn choose_look(&mut self, look: Look) {
-        self.look = look;
         self.save_soon();
     }
 
@@ -163,41 +136,17 @@ impl State {
             scene: self.scene,
             patches: self.patches,
             source: self.input.source().clone(),
-            look: self.look,
         };
         if let Err(error) = self.prefs.set(SETUP, &setup) {
             eprintln!("afterglow: could not save the setup: {error:?}");
         }
     }
 
-    /// The analyzer only moves on with new samples, so an input that went away would otherwise
-    /// leave the picture running.
-    fn energy(&self) -> f32 {
-        if self.unheard_for > SILENT_WITHOUT_SAMPLES {
-            0.0
-        } else {
-            self.analyzer.energy()
-        }
-    }
-
     fn step(&mut self, dt: f32) {
-        let samples = self.input.read(dt);
-        self.unheard_for = if samples.is_empty() {
-            self.unheard_for + dt
-        } else {
-            0.0
-        };
-        self.analyzer.push(samples);
+        self.analyzer.push(self.input.read(dt));
         let signals = self.analyzer.signals();
-        // Kept up to date in both looks, so that switching never starts from silence.
-        let swells = self.ambient.step(&signals, self.energy(), dt);
-        let (moving, pace) = match self.look {
-            Look::Ambient => (swells, self.ambient.pace()),
-            Look::Live => (signals, 1.0),
-        };
-        let values = self.router.step(&self.patches[self.scene], &moving, dt);
-        let speed = scenes::ALL[self.scene].speed(values[0]) * pace;
-        self.phase = (self.phase + speed * dt) % PHASE_LOOP;
+        let values = self.router.step(&self.patches[self.scene], &signals, dt);
+        self.phase = (self.phase + scenes::ALL[self.scene].speed(values[0]) * dt) % PHASE_LOOP;
 
         for (live, level) in self.stage.signals.iter().zip(signals) {
             live.set(level);
@@ -231,10 +180,6 @@ pub fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     match &event.key {
         Key::Text(typed) => match typed.to_lowercase().as_str() {
             "h" => s.controls_shown = !s.controls_shown,
-            "a" => s.choose_look(match s.look {
-                Look::Ambient => Look::Live,
-                Look::Live => Look::Ambient,
-            }),
             "f" => tx.toggle_full_screen(),
             typed => match typed.parse::<usize>() {
                 Ok(number) if (1..=SCENES).contains(&number) => s.choose_scene(number - 1),

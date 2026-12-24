@@ -31,11 +31,6 @@ Security, Screen & System Audio Recording, and reopen it.
 
 ## Play it
 
-**Ambient** is the look for a screen beside your work, and the one Afterglow starts with. The
-picture swells slowly instead of hitting every beat, grows livelier when the song builds, calms
-down when it drops, and stands still when the music stops. **Live** makes every hit land, for
-playing to an audience. Both use the same patches.
-
 The four meters are what Afterglow hears: **bass**, **mids**, **highs** and the **beat**. Each
 scene has four controls, and the cells under a control line up with the meters.
 
@@ -46,13 +41,12 @@ scene has four controls, and the cells under a control line up with the meters.
 | Key | |
 |---|---|
 | `1` `2` `3` | Change scene |
-| `A` | Switch between Ambient and Live |
 | `H` | Hide or show the controls and the pointer (`Esc` also brings them back) |
 | `F` | Full screen |
 
-Your patches, scene, look and input are saved as you go.
+Your patches, scene and input are saved as you go.
 
-In the Live look, bright scenes with a strong beat can flash. Warn your audience if anyone may be sensitive to that.
+Bright scenes with a strong beat can flash. Warn your audience if anyone may be sensitive to that.
 
 ## How it works
 
@@ -60,9 +54,8 @@ Once per frame, `app::poll` runs the whole chain:
 
 1. `audio` collects new samples from the Mac or a microphone, or from the demo beat.
 2. `audio/analyzer` turns them into four levels, with automatic gain for quiet rooms.
-3. `ambient` slows them down and follows how the song builds and drops, unless the look is Live.
-4. `routing` mixes them into the controls, using the patch on the panel.
-5. The results go to the shader as live values, so the panel is not rebuilt.
+3. `routing` mixes those levels into the controls, using the patch on the panel.
+4. The results go to the shader as live values, so the panel is not rebuilt.
 
 A scene sees only its controls and a phase that the first control speeds up, so the same sound
 always draws the same picture.
@@ -78,7 +71,7 @@ Give `turn` and `steps` whole numbers only, or the picture jumps when the phase 
 
 ```sh
 cargo test
-cargo run -- --scene halo --snap halo.png --at 4     # ink, halo, tunnel, show, ambient
+cargo run -- --scene halo --snap halo.png --at 4     # ink, halo, tunnel, show
 cargo run -- --scene show --video show.mp4 --frames 600
 ```
 
