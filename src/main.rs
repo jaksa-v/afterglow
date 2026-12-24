@@ -47,8 +47,6 @@ fn main() {
     })
     // Compiled up front, so the first switch to a scene is as quick as the rest.
     .prewarm_shaders(scenes::shaders())
-    // The projector must not go to sleep in the middle of a set.
-    .keep_awake(true)
     .on_quit(|s: &mut State, _| s.save())
     .run();
 }
