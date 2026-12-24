@@ -8,7 +8,9 @@ use rune_kit::SelectState;
 use serde::{Deserialize, Serialize};
 
 use crate::audio::analyzer::{Analyzer, SIGNALS};
+use crate::audio::bands::BandAnalyzer;
 use crate::audio::{Input, Problem, SAMPLE_RATE, Source};
+use crate::history::History;
 use crate::routing::{Patch, Route, Router};
 use crate::scenes::{self, CONTROLS, PHASE_LOOP, SCENES};
 
@@ -92,8 +94,10 @@ pub struct State {
     pub devices: Vec<AudioInputDevice>,
     pub source_menu: SelectState,
     pub stage: Stage,
+    pub history: History,
     input: Input,
     analyzer: Analyzer,
+    bands: BandAnalyzer,
     router: Router,
     phase: f32,
     last_frame: Option<f64>,
@@ -127,8 +131,10 @@ impl State {
             devices: Vec::new(),
             source_menu: SelectState::default(),
             stage: Stage::default(),
+            history: History::default(),
             input: Input::new(setup.source),
             analyzer: Analyzer::new(SAMPLE_RATE),
+            bands: BandAnalyzer::new(SAMPLE_RATE),
             router: Router::default(),
             phase: 0.0,
             last_frame: None,
@@ -164,6 +170,7 @@ impl State {
         if source != *self.input.source() {
             self.input = Input::new(source);
             self.analyzer = Analyzer::new(SAMPLE_RATE);
+            self.bands = BandAnalyzer::new(SAMPLE_RATE);
             self.save_soon();
         }
     }
@@ -197,6 +204,7 @@ impl State {
         // The signals only move on with new samples, so without any they say nothing.
         let listening = !samples.is_empty();
         self.analyzer.push(samples);
+        self.bands.push(samples);
         let signals = self.analyzer.signals();
         if listening && signals.iter().any(|&level| level > HEARD) {
             self.since_sound = Some(0.0);
@@ -205,6 +213,10 @@ impl State {
         }
         let values = self.router.step(&self.patches[self.scene], &signals, dt);
         self.phase = (self.phase + scenes::ALL[self.scene].speed(values[0]) * dt) % PHASE_LOOP;
+
+        if scenes::ALL[self.scene].remembers {
+            self.history.step(self.phase, self.bands.bands());
+        }
 
         for (live, level) in self.stage.signals.iter().zip(signals) {
             live.set(level);

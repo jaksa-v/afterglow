@@ -3,6 +3,7 @@
 mod app;
 mod audio;
 mod controls;
+mod history;
 mod routing;
 mod scenes;
 #[cfg(test)]

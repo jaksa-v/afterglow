@@ -1,45 +1,50 @@
-// Rain: threads of light falling onto still water.
+// Rain: every note lets go of drops at the top of the screen, low notes on the left and high
+// ones on the right. They fall to the water, where the low notes also spread as ripples.
 // Controls: Fall (phase), Length, Drops, Glow.
 
-const WATER: f32 = -0.52;
+const WATER: f32 = -0.56;
 
-// One sheet of rain, `columns` to a unit. Nearer sheets are wider apart and fall faster.
-fn sheet(p: vec2<f32>, columns: f32, seed: f32, blur: f32) -> vec3<f32> {
-    let reach = 0.05 + 0.5 * control(1u);
+// The top of the window and its half width.
+fn corner() -> vec2<f32> {
+    return u_rune.size / min(u_rune.size.x, u_rune.size.y);
+}
+
+// One sheet of rain, `columns` to a unit.
+fn sheet(p: vec2<f32>, columns: f32, seed: f32, fall: f32, blur: f32) -> vec3<f32> {
     let drops = control(2u);
     let glow = control(3u);
+    let edge = corner();
 
     let column = floor(p.x * columns);
     let dice = hash(vec2<f32>(column, seed));
-    // A whole number of drops per phase loop, so that nothing jumps when it wraps.
-    let count = floor(30.0 + 26.0 * dice);
-    let along = p.y * 0.5 + steps(count) + 7.0 * hash(vec2<f32>(seed, column + 40.0));
-    let cell = floor(along);
-    let id = cell - count * floor(cell / count);
-    let up = along - cell;
+    let band = 0.5 + 0.5 * (column + 0.5) / (columns * edge.x) + 0.05 * (hash(vec2<f32>(seed, column)) - 0.5);
+    // Columns of sound since this height was the top. A few apart, so a chord isn't a flat row.
+    let age = (edge.y - p.y) * fall * (0.85 + 0.4 * dice) + 9.0 * hash(vec2<f32>(column, seed + 5.0));
+    let sound = heard(age, band);
 
-    let chance = hash(vec2<f32>(id + 0.5, column * 1.7 + seed));
-    let here = smoothstep(chance - 0.06, chance + 0.06, 0.12 + 0.8 * drops);
-    let across = abs(fract(p.x * columns) - 0.5) / columns;
+    // Some columns wait for louder notes than others.
+    let need = mix(0.75, 0.1, drops) * (0.35 + 0.65 * hash(vec2<f32>(column + 7.0, seed)));
+    let chosen = smoothstep(need, need + 0.25, sound.x) * (0.25 + 0.75 * dice);
+    // Mostly the start of a note, so a held one thins out instead of drawing a solid bar.
+    let drop = chosen * (0.22 * sound.x * sound.x + 1.1 * sound.y);
+    let tip = chosen * smoothstep(0.35, 0.9, sound.y);
+
+    let nudge = 0.6 * (hash(vec2<f32>(column + 3.0, seed)) - 0.5);
+    let across = abs(fract(p.x * columns) - 0.5 - nudge) / columns;
     let pixel = 2.0 / min(u_rune.pixel_size.x, u_rune.pixel_size.y);
-    let width = max(0.0045 * 8.0 / columns, 0.7 * pixel) + blur;
-
-    // Bright at the tip, fading up the tail. The tail ends before the next drop's tip.
-    let tail = exp(-up / (0.3 * reach)) * smoothstep(0.0, 0.004 + blur, up) * smoothstep(1.0, 0.8, up);
-    let tip = exp(-up * 90.0) * smoothstep(0.0, 0.004 + blur, up);
-    let bloom = exp(-up / (0.3 * reach)) * smoothstep(0.0, 0.07, up) * smoothstep(1.0, 0.8, up);
-    let line = exp(-across * across / (width * width));
-    let haze = exp(-across * columns * 7.0) * (0.02 + 0.2 * glow);
+    let thin = max(0.004 * 12.0 / columns, 0.7 * pixel) + blur;
+    let line = exp(-across * across / (thin * thin));
+    let haze = exp(-across * columns * 6.0) * (0.02 + 0.22 * glow);
+    let warm = vec3<f32>(1.0, 0.3, 0.08);
     let aqua = vec3<f32>(0.02, 0.62, 0.6);
-    let warm = vec3<f32>(1.0, 0.36, 0.12);
-    let tint = mix(aqua, warm, step(0.86, hash(vec2<f32>(column + 9.0, seed))));
-    return (tint * (tail * line * (0.5 + 1.6 * glow) + bloom * haze) + vec3<f32>(0.8, 0.95, 1.0) * tip * line * (0.3 + 1.2 * glow)) * here;
+    let tint = mix(warm, aqua, smoothstep(0.1, 0.45, band));
+    return (tint * drop * (line * (0.6 + 1.8 * glow) + haze)
+        + (tint + 0.5) * tip * line * (0.3 + 1.0 * glow)) * memory(age);
 }
 
 fn rain(p: vec2<f32>, blur: f32) -> vec3<f32> {
-    return sheet(p, 9.0, 3.0, blur)
-        + 0.5 * sheet(p * 1.5, 11.0, 17.0, blur)
-        + 0.25 * sheet(p * 2.3, 13.0, 31.0, blur);
+    let fall = mix(130.0, 55.0, control(1u));
+    return sheet(p, 14.0, 3.0, fall, blur) + 0.4 * sheet(p, 23.0, 17.0, fall * 1.35, blur);
 }
 
 @fragment
@@ -48,6 +53,10 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
     let glow = control(3u);
     let below = WATER - p.y;
 
+    // Low notes run outward along the water from the middle.
+    let away = length(vec2<f32>(p.x, 3.0 * max(below, 0.0))) * 75.0;
+    let swell = smoothstep(0.1, 0.9, heard(away, 0.06).y) * memory(away);
+
     var light: vec3<f32>;
     if below < 0.0 {
         light = rain(p, 0.0);
@@ -55,10 +64,11 @@ fn fs_main(in: RuneShaderIn) -> @location(0) vec4<f32> {
         // The reflection, broken up by small waves that widen towards the viewer.
         let near = below / (0.12 + below);
         let wave = sin(below * 70.0 / (0.3 + below) + turn(20.0)) + 0.6 * sin(p.x * 5.0 + below * 38.0 - turn(13.0));
-        let mirrored = vec2<f32>(p.x + 0.011 * near * wave, WATER + below * 1.5);
-        light = rain(mirrored, 0.005 * near) * (0.42 + 0.2 * wave * near) * exp(-below * 1.8);
+        let shake = (0.006 + 0.02 * swell) * near * wave;
+        light = rain(vec2<f32>(p.x + shake, WATER + below * 1.5), 0.005 * near) * (0.42 + 0.2 * wave * near) * exp(-below * 1.8);
+        light += vec3<f32>(0.6, 0.2, 0.08) * swell * swell * (0.02 + 0.12 * glow) * exp(-below * 7.0) * (0.6 + 0.4 * wave);
     }
-    let shore = exp(-abs(below) * 42.0) * (0.02 + 0.22 * glow) + exp(-abs(below) * 7.0) * (0.004 + 0.04 * glow);
-    light += vec3<f32>(0.03, 0.55, 0.65) * shore;
+    let shore = exp(-abs(below) * 60.0) * (0.03 + (0.1 + 0.5 * glow) * swell * swell) + exp(-abs(below) * 7.0) * (0.004 + 0.03 * glow);
+    light += mix(vec3<f32>(0.03, 0.55, 0.65), vec3<f32>(1.0, 0.4, 0.15), 0.8 * swell) * shore;
     return finish(light + vec3<f32>(0.0004, 0.0012, 0.0018), in.pos.xy);
 }

@@ -22,6 +22,8 @@ pub struct Scene {
     pub patch: Patch,
     /// Phase per second when the speed is at 0 and at 1.
     speed: (f32, f32),
+    /// Whether the shader reads what was heard over the last seconds, with `heard`.
+    pub remembers: bool,
     source: &'static str,
 }
 
@@ -34,14 +36,15 @@ impl Scene {
 pub static ALL: [Scene; SCENES] = [
     Scene {
         name: "Strings",
-        controls: ["Flow", "Sway", "Twist", "Glow"],
+        controls: ["Flow", "Pluck", "Twist", "Glow"],
         patch: [
-            Route::new(0.3, [0.0, 0.3, 0.0, 0.0], 0.75),
-            Route::new(0.3, [0.4, 0.0, 0.0, 0.0], 0.5),
-            Route::new(0.3, [0.0, 0.45, 0.15, 0.0], 0.7),
-            Route::new(0.2, [0.0, 0.0, 0.15, 0.6], 0.35),
+            Route::new(0.42, [0.0, 0.1, 0.0, 0.0], 0.9),
+            Route::new(0.5, [0.1, 0.0, 0.0, 0.0], 0.8),
+            Route::new(0.35, [0.0, 0.2, 0.0, 0.0], 1.0),
+            Route::new(0.3, [0.0, 0.1, 0.0, 0.1], 0.6),
         ],
-        speed: (0.15, 5.0),
+        speed: (0.3, 2.8),
+        remembers: true,
         source: include_str!("scenes/strings.wgsl"),
     },
     Scene {
@@ -54,6 +57,7 @@ pub static ALL: [Scene; SCENES] = [
             Route::new(0.2, [0.0, 0.0, 0.0, 0.6], 0.35),
         ],
         speed: (0.1, 6.0),
+        remembers: false,
         source: include_str!("scenes/halo.wgsl"),
     },
     Scene {
@@ -66,42 +70,46 @@ pub static ALL: [Scene; SCENES] = [
             Route::new(0.2, [0.15, 0.0, 0.0, 0.45], 0.35),
         ],
         speed: (0.0, 5.0),
+        remembers: false,
         source: include_str!("scenes/tunnel.wgsl"),
     },
     Scene {
         name: "Ridge",
-        controls: ["Drift", "Height", "Peaks", "Glow"],
+        controls: ["Drift", "Height", "Width", "Glow"],
         patch: [
-            Route::new(0.35, [0.0, 0.25, 0.0, 0.0], 0.8),
-            Route::new(0.3, [0.45, 0.0, 0.0, 0.0], 0.45),
-            Route::new(0.2, [0.0, 0.5, 0.2, 0.0], 0.6),
-            Route::new(0.2, [0.0, 0.0, 0.0, 0.55], 0.4),
+            Route::new(0.42, [0.0, 0.1, 0.0, 0.0], 0.9),
+            Route::new(0.5, [0.1, 0.0, 0.0, 0.0], 0.8),
+            Route::new(0.5, [0.0, 0.1, 0.0, 0.0], 1.0),
+            Route::new(0.3, [0.0, 0.1, 0.0, 0.1], 0.6),
         ],
-        speed: (0.1, 6.0),
+        speed: (0.3, 2.8),
+        remembers: true,
         source: include_str!("scenes/ridge.wgsl"),
     },
     Scene {
         name: "Seeds",
-        controls: ["Grow", "Size", "Ripple", "Glow"],
+        controls: ["Grow", "Size", "Petals", "Glow"],
         patch: [
-            Route::new(0.35, [0.0, 0.3, 0.0, 0.0], 0.75),
-            Route::new(0.35, [0.4, 0.0, 0.0, 0.0], 0.4),
-            Route::new(0.3, [0.0, 0.5, 0.0, 0.0], 0.6),
-            Route::new(0.2, [0.0, 0.0, 0.2, 0.5], 0.4),
+            Route::new(0.42, [0.0, 0.1, 0.0, 0.0], 0.9),
+            Route::new(0.5, [0.1, 0.0, 0.0, 0.0], 0.8),
+            Route::new(0.6, [0.0, 0.2, 0.0, 0.0], 1.0),
+            Route::new(0.3, [0.0, 0.1, 0.0, 0.1], 0.6),
         ],
-        speed: (0.1, 5.0),
+        speed: (0.3, 2.8),
+        remembers: true,
         source: include_str!("scenes/seeds.wgsl"),
     },
     Scene {
         name: "Rain",
         controls: ["Fall", "Length", "Drops", "Glow"],
         patch: [
-            Route::new(0.4, [0.25, 0.0, 0.0, 0.0], 0.7),
-            Route::new(0.3, [0.0, 0.45, 0.0, 0.0], 0.6),
-            Route::new(0.35, [0.0, 0.2, 0.4, 0.0], 0.6),
-            Route::new(0.2, [0.15, 0.0, 0.0, 0.45], 0.4),
+            Route::new(0.55, [0.1, 0.0, 0.0, 0.0], 0.9),
+            Route::new(0.4, [0.0, 0.1, 0.0, 0.0], 0.9),
+            Route::new(0.5, [0.0, 0.0, 0.15, 0.0], 0.8),
+            Route::new(0.3, [0.0, 0.1, 0.0, 0.1], 0.6),
         ],
-        speed: (0.2, 6.0),
+        speed: (0.3, 2.8),
+        remembers: true,
         source: include_str!("scenes/rain.wgsl"),
     },
 ];

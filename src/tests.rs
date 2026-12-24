@@ -196,6 +196,7 @@ fn reset_restores_only_the_current_scene() {
 #[test]
 fn the_beat_reaches_the_stage() {
     let mut rt = open();
+    type_key(&mut rt, "2");
     play_demo(&mut rt, 2.0);
     let (mut lowest, mut highest) = (1.0_f32, 0.0_f32);
     for _ in 0..60 {
@@ -207,6 +208,15 @@ fn the_beat_reaches_the_stage() {
         highest - lowest > 0.3,
         "glow stayed within {lowest}..{highest}"
     );
+}
+
+#[test]
+fn a_scene_that_remembers_hears_the_music() {
+    let mut rt = open();
+    assert!(scenes::ALL[rt.state.scene].remembers);
+    play_demo(&mut rt, 2.0);
+    let recent = (0..40).map(|column| rt.state.history.level(column, 0));
+    assert!(recent.max() > Some(150));
 }
 
 #[test]

@@ -61,13 +61,21 @@ Once per frame, `app::poll` runs the whole chain:
 3. `routing` mixes those levels into the controls, using the patch on the panel.
 4. The results go to the shader as live values, so the panel is not rebuilt.
 
-A scene sees only its controls and a phase that the first control speeds up, so the same sound
-always draws the same picture.
+Strings, Ridge, Seeds and Rain also see what was heard over the last few seconds, in 32 bands from
+low to high. A note enters the picture in one place and travels through it, so a beat moves its own
+part of the scene instead of making all of it jump.
+
+A scene sees only its controls, that history and a phase that the first control speeds up, so the
+same sound always draws the same picture.
 
 ### Add a scene
 
 1. Write `src/scenes/<name>.wgsl` with an `fs_main`. `common.wgsl` is prepended to it.
 2. Add it to `ALL` in `src/scenes.rs` with its controls and a starting patch, and raise `SCENES`.
+
+To show the history, set `remembers` and read it with `heard`. It moves with the phase, so the speed
+control also sets how fast sounds travel. Prefer it to large pushes on size or glow, which move
+everything at once.
 
 Give `turn` and `steps` whole numbers only, or the picture jumps when the phase wraps.
 

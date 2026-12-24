@@ -36,7 +36,9 @@ fn stage(s: &State) -> El {
     let shader = ElementShader::new(scenes::shader(s.scene))
         .with_clock()
         .live_f32(&s.stage.phase)
-        .live_vec4(&s.stage.controls);
+        .live_vec4(&s.stage.controls)
+        .live_f32(&s.history.past)
+        .texture(s.history.pixels());
     el().key("stage")
         .role("img")
         .label(scenes::ALL[s.scene].name)
