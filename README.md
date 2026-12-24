@@ -44,7 +44,11 @@ scene has four controls, and the cells under a control line up with the meters.
 | `H` | Hide or show the controls and the pointer (`Esc` also brings them back) |
 | `F` | Full screen |
 
-Your patches, scene and input are saved as you go.
+Your patches, scene and input are saved as you go. The controls show on the first launch, and
+stay hidden on later ones until you press `H`.
+
+The screen stays on while there is music. A minute after it stops, your Mac's own sleep settings
+apply again.
 
 Bright scenes with a strong beat can flash. Warn your audience if anyone may be sensitive to that.
 

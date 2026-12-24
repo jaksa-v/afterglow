@@ -4,7 +4,7 @@ use rune::prefs::Prefs;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 use crate::app::{self, State};
-use crate::audio::Source;
+use crate::audio::{Problem, Source};
 use crate::scenes::{self, SCENES};
 use crate::view::view;
 
@@ -91,6 +91,51 @@ fn the_controls_hide_and_come_back() {
     assert!(rt.find("stage").is_some());
     press(&mut rt, Key::Escape);
     assert!(rt.find("panel").is_some());
+}
+
+#[test]
+fn only_the_first_launch_shows_the_controls() {
+    let path = std::env::temp_dir().join(format!("afterglow-first-{}.json", std::process::id()));
+    let mut rt = open_with(Prefs::at(&path));
+    assert!(rt.find("panel").is_some());
+    rt.state.save();
+
+    let mut rt = open_with(Prefs::at(&path));
+    std::fs::remove_file(&path).ok();
+    assert!(rt.find("panel").is_none());
+    assert!(rt.find("hint").is_none());
+    type_key(&mut rt, "h");
+    assert!(rt.find("panel").is_some());
+}
+
+#[test]
+fn a_hint_explains_a_still_picture_until_there_was_sound() {
+    let mut rt = open();
+    // Tests open no real input, so keep the poll from clearing the problem.
+    rt.poll = None;
+    rt.update(|s, _| {
+        s.controls_shown = false;
+        s.problem = Some(Problem::NothingPlaying);
+    });
+    rt.frame(FRAME);
+    assert!(rt.find("hint").is_some());
+    rt.update(|s, _| s.since_sound = Some(0.0));
+    rt.frame(FRAME);
+    assert!(rt.find("hint").is_none());
+}
+
+#[test]
+fn the_screen_stays_on_only_while_there_is_music() {
+    let mut rt = open();
+    run(&mut rt, 1.0);
+    assert!(!rt.state.awake);
+    play_demo(&mut rt, 2.0);
+    assert!(rt.state.awake);
+    rt.update(|s, _| s.choose_source(Source::Microphone));
+    run(&mut rt, 30.0);
+    assert!(rt.state.awake);
+    run(&mut rt, 35.0);
+    assert!(!rt.state.awake);
 }
 
 #[test]

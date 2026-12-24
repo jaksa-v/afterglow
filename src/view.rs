@@ -26,6 +26,8 @@ pub fn view(s: &State, _: &mut Cx<State>) -> El {
     let mut root = el().w_full().h_full().fill(Color::BLACK).child(stage(s));
     if s.controls_shown {
         root = root.child(panel(s, &mut layer));
+    } else if s.problem.is_some() && s.since_sound.is_none() {
+        root = root.child(hint());
     }
     layer.into_iter().fold(root, El::child)
 }
@@ -46,6 +48,25 @@ fn stage(s: &State) -> El {
             Cursor::Hidden
         })
         .shader(shader)
+}
+
+/// Says why the picture isn't moving when the panel can't. It never appears once there was
+/// sound, so a pause in a set doesn't put text on the screen.
+fn hint() -> El {
+    row()
+        .key("hint")
+        .role("status")
+        .pin(None, Some(12.0), Some(12.0), None)
+        .px(12.0)
+        .h(30.0)
+        .radius(7.0)
+        .center_y()
+        .fill(rgb(PANEL).alpha(0.94))
+        .child(
+            text("No sound yet. Press H to see why.")
+                .font(type_::LABEL)
+                .color(rgb(MUTED)),
+        )
 }
 
 fn panel(s: &State, layer: &mut Vec<El>) -> El {

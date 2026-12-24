@@ -15,6 +15,10 @@ const SETUP: &str = "setup";
 const SAVE_AFTER: f32 = 0.5;
 /// After a stall or a hidden window, carry on from here instead of racing to catch up.
 const LONGEST_STEP: f64 = 0.1;
+/// A signal over this is music, not the noise of a quiet room.
+const HEARD: f32 = 0.1;
+/// The screen stays on this long after the music, so a gap between songs doesn't turn it off.
+const AWAKE_AFTER_SOUND: f32 = 60.0;
 
 /// Values that change every frame. The view binds to them once and is not rebuilt.
 pub struct Stage {
@@ -58,6 +62,9 @@ pub struct State {
     pub patches: [Patch; SCENES],
     pub controls_shown: bool,
     pub problem: Option<Problem>,
+    /// How long ago there was sound, if there was any since the launch.
+    pub since_sound: Option<f32>,
+    pub awake: bool,
     pub devices: Vec<AudioInputDevice>,
     pub source_menu: SelectState,
     pub stage: Stage,
@@ -72,12 +79,17 @@ pub struct State {
 
 impl State {
     pub fn new(prefs: Prefs) -> Self {
-        let setup = prefs.get::<Setup>(SETUP).unwrap_or_default();
+        let saved = prefs.get::<Setup>(SETUP);
+        // Only a first launch needs to show what there is to play with.
+        let controls_shown = saved.is_none();
+        let setup = saved.unwrap_or_default();
         Self {
             scene: setup.scene.min(SCENES - 1),
             patches: setup.patches,
-            controls_shown: true,
+            controls_shown,
             problem: None,
+            since_sound: None,
+            awake: false,
             devices: Vec::new(),
             source_menu: SelectState::default(),
             stage: Stage::default(),
@@ -143,8 +155,16 @@ impl State {
     }
 
     fn step(&mut self, dt: f32) {
-        self.analyzer.push(self.input.read(dt));
+        let samples = self.input.read(dt);
+        // The signals only move on with new samples, so without any they say nothing.
+        let listening = !samples.is_empty();
+        self.analyzer.push(samples);
         let signals = self.analyzer.signals();
+        if listening && signals.iter().any(|&level| level > HEARD) {
+            self.since_sound = Some(0.0);
+        } else if let Some(since) = &mut self.since_sound {
+            *since += dt;
+        }
         let values = self.router.step(&self.patches[self.scene], &signals, dt);
         self.phase = (self.phase + scenes::ALL[self.scene].speed(values[0]) * dt) % PHASE_LOOP;
 
@@ -166,12 +186,20 @@ impl State {
     }
 }
 
-/// Runs at the start of every frame. Only a change of problem needs the view rebuilt.
-pub fn poll(s: &mut State, now: f64, _: &mut Tx) -> bool {
+/// Runs at the start of every frame. Only a change of problem, or the first sound, needs the
+/// view rebuilt.
+pub fn poll(s: &mut State, now: f64, tx: &mut Tx) -> bool {
+    let heard = s.since_sound.is_some();
     let elapsed = s.last_frame.replace(now).map_or(0.0, |last| now - last);
     s.step(elapsed.clamp(0.0, LONGEST_STEP) as f32);
+    // The screen must not go dark in the middle of a set, but may when the music is over.
+    let awake = s.since_sound.is_some_and(|since| since < AWAKE_AFTER_SOUND);
+    if awake != s.awake {
+        s.awake = awake;
+        tx.set_keep_awake(awake);
+    }
     let problem = s.input.problem();
-    let changed = problem != s.problem;
+    let changed = problem != s.problem || heard != s.since_sound.is_some();
     s.problem = problem;
     changed
 }
