@@ -2,7 +2,7 @@
 
 Live visuals you play like an instrument. Sound moves part of the picture, your hands move the rest.
 
-![The Ink, Halo and Tunnel scenes moving to a beat, with the control panel on the right](docs/afterglow.webp)
+![The Strings, Halo, Tunnel, Ridge, Seeds and Rain scenes moving to a beat, with the control panel on the right](docs/afterglow.webp)
 
 Built with [Rune](https://github.com/anomalyco/rune), a GPU-rendered UI framework for Rust.
 
@@ -40,7 +40,7 @@ scene has four controls, and the cells under a control line up with the meters.
 
 | Key | |
 |---|---|
-| `1` `2` `3` | Change scene |
+| `1` to `6` | Change scene |
 | `H` | Hide or show the controls and the pointer (`Esc` also brings them back) |
 | `F` | Full screen |
 
@@ -61,13 +61,21 @@ Once per frame, `app::poll` runs the whole chain:
 3. `routing` mixes those levels into the controls, using the patch on the panel.
 4. The results go to the shader as live values, so the panel is not rebuilt.
 
-A scene sees only its controls and a phase that the first control speeds up, so the same sound
-always draws the same picture.
+Strings, Ridge, Seeds and Rain also see what was heard over the last few seconds, in 32 bands from
+low to high. A note enters the picture in one place and travels through it, so a beat moves its own
+part of the scene instead of making all of it jump.
+
+A scene sees only its controls, that history and a phase that the first control speeds up, so the
+same sound always draws the same picture.
 
 ### Add a scene
 
 1. Write `src/scenes/<name>.wgsl` with an `fs_main`. `common.wgsl` is prepended to it.
 2. Add it to `ALL` in `src/scenes.rs` with its controls and a starting patch, and raise `SCENES`.
+
+To show the history, set `remembers` and read it with `heard`. It moves with the phase, so the speed
+control also sets how fast sounds travel. Prefer it to large pushes on size or glow, which move
+everything at once.
 
 Give `turn` and `steps` whole numbers only, or the picture jumps when the phase wraps.
 
@@ -75,7 +83,7 @@ Give `turn` and `steps` whole numbers only, or the picture jumps when the phase 
 
 ```sh
 cargo test
-cargo run -- --scene halo --snap halo.png --at 4     # ink, halo, tunnel, show
+cargo run -- --scene halo --snap halo.png --at 4     # strings, halo, tunnel, ridge, seeds, rain, show
 cargo run -- --scene show --video show.mp4 --frames 600
 ```
 
