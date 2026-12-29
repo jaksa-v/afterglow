@@ -6,6 +6,7 @@ Live visuals for macOS that react to sound: a Rust app built with [Rune](https:/
 
 - `src/app.rs`: the state, the per-frame loop (`poll`) and the keyboard shortcuts.
 - `src/audio.rs`, `src/audio/`: system audio, microphone and demo beat input, and the analyzer that turns samples into bass, mids, highs and beat.
+- `src/history.rs`: the last few seconds of sound in 32 bands (from `src/audio/bands.rs`), which shaders read with `heard`.
 - `src/routing.rs`: how those four signals move a scene's four controls.
 - `src/scenes.rs`, `src/scenes/*.wgsl`: the scenes and their shaders. `common.wgsl` is prepended to each.
 - `src/view.rs`, `src/controls.rs`: the window, the panel, and its faders, cells and buttons.
@@ -20,13 +21,13 @@ cargo fmt --check
 cargo run -- --scene halo --snap target/halo.png --at 4
 ```
 
-After changing a shader or the panel, take a snapshot and look at it. The scenes are `ink`, `halo`, `tunnel` and `show` (Halo without the panel). For motion, use `--video target/show.mp4 --frames 600`. Neither captures real sound.
+After changing a shader or the panel, take a snapshot and look at it. The scenes are `strings`, `halo`, `tunnel`, `ridge`, `seeds`, `rain` and `show` (Halo without the panel). For motion, use `--video target/show.mp4 --frames 600`. Neither captures real sound.
 
 This needs macOS 14.6 or later, so build and test on the Mac. Tests and snapshots can't show whether live audio capture works: say so, and ask for a check by ear.
 
 ## Rules
 
-- The same sound always draws the same picture. A shader reads only `turn`, `steps` and `control`, never the time or a random seed.
+- The same sound always draws the same picture. A shader reads only `turn`, `steps`, `control` and `heard`, never the time or a random seed.
 - Pass whole numbers to `turn` and `steps`, or the picture jumps when the phase wraps. `PHASE_TURNS` has the same value in `scenes.rs` and `common.wgsl`.
 - A scene's first control is its speed, and only moves the phase. Shaders use `turn` and `steps` for motion and never read `control(0u)`.
 - Live values go to the shader through `Stage`. Don't rebuild the panel every frame to move the picture.
